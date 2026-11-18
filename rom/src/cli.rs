@@ -3,8 +3,8 @@
 use std::{
   collections::{HashSet, VecDeque},
   env::{self, VarError},
-  fs,
-  io::{self, IsTerminal, Read, Write},
+  fs::{self, File},
+  io::{self, BufWriter, IsTerminal, Read, Write},
   iter,
   path::{Path, PathBuf},
   process::{Child, Command, ExitCode, Stdio},
@@ -865,6 +865,58 @@ impl Presenter {
   }
 }
 
+/// Names a file that gets Nix's output as `<ms> <line>` lines, so a run can
+/// be replayed.
+const LOG_ENV: &str = "ROM_LOG";
+
+struct Recorder {
+  file:    BufWriter<File>,
+  start:   Instant,
+  partial: Vec<u8>,
+}
+
+impl Recorder {
+  fn from_env() -> misstep::Result<Option<Self>> {
+    let Some(path) = env::var_os(LOG_ENV).filter(|path| !path.is_empty())
+    else {
+      return Ok(None);
+    };
+    let file = File::create(&path)
+      .with_context(|| format!("creating {}", path.to_string_lossy()))?;
+
+    Ok(Some(Self {
+      file:    BufWriter::new(file),
+      start:   Instant::now(),
+      partial: Vec::new(),
+    }))
+  }
+
+  fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
+    self.partial.extend_from_slice(bytes);
+    let Some(end) = self.partial.iter().rposition(|&byte| byte == b'\n') else {
+      return Ok(());
+    };
+
+    let elapsed = self.start.elapsed().as_millis();
+    for line in self.partial[..end].split(|&byte| byte == b'\n') {
+      write!(self.file, "{elapsed} ")?;
+      self.file.write_all(line)?;
+      self.file.write_all(b"\n")?;
+    }
+    self.partial.drain(..=end);
+    self.file.flush()
+  }
+
+  /// Writes output that ended without a newline.
+  fn finish(&mut self) -> io::Result<()> {
+    if self.partial.is_empty() {
+      return Ok(());
+    }
+
+    self.write(b"\n")
+  }
+}
+
 const LOG_INTERVAL: Duration = Duration::from_millis(50);
 const POLL_INTERVAL: Duration = Duration::from_millis(25);
 
@@ -877,6 +929,7 @@ fn watch(
   render: &RenderConfig,
   silent: bool,
 ) -> misstep::Result<()> {
+  let mut recorder = Recorder::from_env()?;
   let rendered =
     !silent && presenter.render_initial(stream, render, current_time())?;
 
@@ -899,6 +952,9 @@ fn watch(
     };
     match receiver.recv_timeout(wait) {
       Ok(Ok(bytes)) => {
+        if let Some(recorder) = &mut recorder {
+          recorder.write(&bytes).context("recording build output")?;
+        }
         let Processed { changed, output } =
           stream.push_at(&bytes, current_time())?;
         let has_output = !output.is_empty();
@@ -906,7 +962,13 @@ fn watch(
         dirty |= changed || has_output;
       },
       Ok(Err(error)) => Err(error).context("reading build output")?,
-      Err(RecvTimeoutError::Disconnected) => return Ok(()),
+      Err(RecvTimeoutError::Disconnected) => {
+        if let Some(recorder) = &mut recorder {
+          recorder.finish().context("recording build output")?;
+        }
+
+        return Ok(());
+      },
       Err(RecvTimeoutError::Timeout) => {},
     }
 
