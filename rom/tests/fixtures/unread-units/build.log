@@ -1,0 +1,17 @@
+0 @nix {"action":"msg","level":3,"msg":"these 2 derivations will be built:"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/9df8167g72g2a93fb671992gaf795a51-app-wrapped-1.0.drv"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv"}
+100 @nix {"action":"start","id":10,"level":3,"parent":0,"text":"building '/nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv'","type":105,"fields":["/nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv","",1,1]}
+200 @nix {"action":"start","id":11,"level":3,"parent":0,"text":"building '/nix/store/bf9fg8d064299cc556b6314c99a5c6gc-early.o.drv.drv'","type":105,"fields":["/nix/store/bf9fg8d064299cc556b6314c99a5c6gc-early.o.drv.drv","",1,1]}
+300 @nix {"action":"stop","id":11}
+400 @nix {"action":"start","id":12,"level":3,"parent":0,"text":"building '/nix/store/4552161d57g4bcf406f46bd936c75082-early.o.drv'","type":105,"fields":["/nix/store/4552161d57g4bcf406f46bd936c75082-early.o.drv","",1,1]}
+1600 = before-package
+1700 @nix {"action":"stop","id":10}
+1800 @nix {"action":"start","id":13,"level":3,"parent":0,"text":"building '/nix/store/3454259g00661b265b16c86694710887-main.o.drv.drv'","type":105,"fields":["/nix/store/3454259g00661b265b16c86694710887-main.o.drv.drv","",1,1]}
+1900 @nix {"action":"stop","id":13}
+2000 @nix {"action":"start","id":14,"level":3,"parent":0,"text":"building '/nix/store/1092ca753a1f9229363d3bc1d098ac01-main.o.drv'","type":105,"fields":["/nix/store/1092ca753a1f9229363d3bc1d098ac01-main.o.drv","",1,1]}
+2100 @nix {"action":"start","id":15,"level":3,"parent":0,"text":"building '/nix/store/c12g6c6012677fbc2290f5103738145b-late.o.drv.drv'","type":105,"fields":["/nix/store/c12g6c6012677fbc2290f5103738145b-late.o.drv.drv","",1,1]}
+2200 @nix {"action":"stop","id":15}
+3200 = nested
+3500 @nix {"action":"stop","id":12}
+3500 @nix {"action":"stop","id":14}

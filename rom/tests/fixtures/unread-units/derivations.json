@@ -1,0 +1,89 @@
+{
+  "derivations": {
+    "/nix/store/9df8167g72g2a93fb671992gaf795a51-app-wrapped-1.0.drv": {
+      "dynamic": [
+        "/nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv"
+      ],
+      "inputs": [
+        "/nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv"
+      ]
+    },
+    "/nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/7089181a09g34afffg98314b5c9ddc27-app.drv": {
+      "inputs": [
+        "/nix/store/4g46g0b8g6714c5b714fg0d5c28dbc43-app-link.drv"
+      ],
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/4g46g0b8g6714c5b714fg0d5c28dbc43-app-link.drv": {
+      "dynamic": [
+        "/nix/store/bf9fg8d064299cc556b6314c99a5c6gc-early.o.drv.drv",
+        "/nix/store/3454259g00661b265b16c86694710887-main.o.drv.drv",
+        "/nix/store/c12g6c6012677fbc2290f5103738145b-late.o.drv.drv",
+        "/nix/store/07c2865468159d02c4gb0852f8fa8f0d-idle.o.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/bf9fg8d064299cc556b6314c99a5c6gc-early.o.drv.drv",
+        "/nix/store/3454259g00661b265b16c86694710887-main.o.drv.drv",
+        "/nix/store/c12g6c6012677fbc2290f5103738145b-late.o.drv.drv",
+        "/nix/store/07c2865468159d02c4gb0852f8fa8f0d-idle.o.drv.drv"
+      ]
+    },
+    "/nix/store/bf9fg8d064299cc556b6314c99a5c6gc-early.o.drv.drv": {
+      "dynamic": [
+        "/nix/store/7c045f0297d2f0b4c2719b5617227d9a-app-units.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/7c045f0297d2f0b4c2719b5617227d9a-app-units.drv.drv"
+      ]
+    },
+    "/nix/store/3454259g00661b265b16c86694710887-main.o.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/c12g6c6012677fbc2290f5103738145b-late.o.drv.drv": {
+      "dynamic": [
+        "/nix/store/7c045f0297d2f0b4c2719b5617227d9a-app-units.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/7c045f0297d2f0b4c2719b5617227d9a-app-units.drv.drv"
+      ]
+    },
+    "/nix/store/07c2865468159d02c4gb0852f8fa8f0d-idle.o.drv.drv": {
+      "dynamic": [
+        "/nix/store/7c045f0297d2f0b4c2719b5617227d9a-app-units.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/7c045f0297d2f0b4c2719b5617227d9a-app-units.drv.drv"
+      ]
+    },
+    "/nix/store/7c045f0297d2f0b4c2719b5617227d9a-app-units.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    }
+  },
+  "produced": {
+    "/nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv": "/nix/store/7089181a09g34afffg98314b5c9ddc27-app.drv",
+    "/nix/store/3454259g00661b265b16c86694710887-main.o.drv.drv": "/nix/store/1092ca753a1f9229363d3bc1d098ac01-main.o.drv"
+  }
+}

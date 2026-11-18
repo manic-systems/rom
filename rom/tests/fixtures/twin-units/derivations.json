@@ -1,0 +1,82 @@
+{
+  "derivations": {
+    "/nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/ag9f82b1126894g83d320d1g60d0g7b0-foo-1.0.drv": {
+      "dynamic": [
+        "/nix/store/4c18fc1493g52f502a7a605a52730c9g-x.o.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/4c18fc1493g52f502a7a605a52730c9g-x.o.drv.drv"
+      ]
+    },
+    "/nix/store/4c18fc1493g52f502a7a605a52730c9g-x.o.drv.drv": {
+      "dynamic": [
+        "/nix/store/f52533f1658c91a3680fbd35487952a6-foo-1.0-units.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/f52533f1658c91a3680fbd35487952a6-foo-1.0-units.drv.drv"
+      ]
+    },
+    "/nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/d9911ggc99bf37b4269780dg1fd05708-bar-1.0.drv": {
+      "dynamic": [
+        "/nix/store/c2f902c0c5ca8796845912f493646aff-x.o.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/c2f902c0c5ca8796845912f493646aff-x.o.drv.drv"
+      ]
+    },
+    "/nix/store/c2f902c0c5ca8796845912f493646aff-x.o.drv.drv": {
+      "dynamic": [
+        "/nix/store/7fb1acd2cb30397ad3954019gc3fgdd9-bar-1.0-units.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/7fb1acd2cb30397ad3954019gc3fgdd9-bar-1.0-units.drv.drv"
+      ]
+    },
+    "/nix/store/1186cf839g536b67459011084579cd09-world-1.0.drv": {
+      "dynamic": [
+        "/nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv",
+        "/nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv"
+      ],
+      "inputs": [
+        "/nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv",
+        "/nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv"
+      ]
+    },
+    "/nix/store/f52533f1658c91a3680fbd35487952a6-foo-1.0-units.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/7fb1acd2cb30397ad3954019gc3fgdd9-bar-1.0-units.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    }
+  },
+  "produced": {
+    "/nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv": "/nix/store/ag9f82b1126894g83d320d1g60d0g7b0-foo-1.0.drv",
+    "/nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv": "/nix/store/d9911ggc99bf37b4269780dg1fd05708-bar-1.0.drv"
+  }
+}

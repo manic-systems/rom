@@ -1555,6 +1555,10 @@ struct Producers {
   by_name:     HashMap<String, Vec<DerivationId>>,
   /// Registered after their build stopped, so asked about at the next stop.
   built_late:  Vec<DerivationId>,
+  /// Builds that started before a free producer of their name was known.
+  unplaced:    HashMap<String, Vec<DerivationId>>,
+  /// Unplaced builds a new producer was named after, placed once it is read.
+  placeable:   Vec<DerivationId>,
 }
 
 /// A dynamic-derivation producer whose output is not yet linked.
@@ -1665,6 +1669,16 @@ impl DerivationTree<'_> {
       self.resolved.insert(path);
       changed = true;
     }
+
+    for orphan in std::mem::take(&mut self.producers.placeable) {
+      let parentless = self
+        .state
+        .get_derivation_info(orphan)
+        .is_some_and(|info| info.derivation_parents.is_empty());
+      if parentless {
+        self.place_orphan(orphan);
+      }
+    }
     changed
   }
 
@@ -1673,6 +1687,19 @@ impl DerivationTree<'_> {
       return;
     };
     let id = self.state.get_or_create_derivation_id(derivation);
+    let written = self
+      .state
+      .get_derivation_info(id)
+      .and_then(|info| info.writes);
+    if let Some(written) = written
+      && !self.producers.entries.contains_key(&id)
+    {
+      for consumer in consumers {
+        self.state.link_dependency(consumer, written);
+      }
+      return;
+    }
+
     let resolved = self
       .state
       .get_derivation_info(id)
@@ -1682,6 +1709,8 @@ impl DerivationTree<'_> {
       by_consumer,
       by_name,
       built_late,
+      unplaced,
+      placeable,
     } = &mut *self.producers;
     let producer = match entries.entry(id) {
       Entry::Occupied(entry) => entry.into_mut(),
@@ -1689,6 +1718,7 @@ impl DerivationTree<'_> {
         if let Some(info) = self.state.get_derivation_info(id) {
           if let Some(name) = info.name.name.strip_suffix(".drv") {
             by_name.entry(name.to_owned()).or_default().push(id);
+            placeable.extend(unplaced.remove(name).unwrap_or_default());
           }
           if matches!(info.build_status, BuildStatus::Built { .. }) {
             built_late.push(id);
@@ -1718,8 +1748,8 @@ impl DerivationTree<'_> {
     let Producers {
       entries,
       by_consumer,
-      by_name,
       built_late,
+      ..
     } = &mut *self.producers;
     if entries.is_empty() {
       return;
@@ -1768,37 +1798,68 @@ impl DerivationTree<'_> {
           self.resolver.request_produced(due, LookupPriority::Attach);
         }
       },
-      Lookup::Orphan(orphan) => {
-        let Some(drv) = self.state.get_derivation_info(orphan) else {
-          return;
-        };
-        let Some(ids) = by_name.get(&drv.name.name) else {
-          // Nix plans without naming a producer it finds realised in another
-          // store, so the derivations that take this one lead back up.
-          self.resolver.request_referrers(drv.name.path.clone());
-          return;
-        };
-        let candidates = ids
-          .iter()
-          .filter(|id| {
-            self.state.get_derivation_info(**id).is_some_and(|info| {
-              matches!(
-                info.build_status,
-                BuildStatus::Unknown
-                  | BuildStatus::Available
-                  | BuildStatus::Built { .. }
-              )
-            })
-          })
-          .filter_map(|id| entries.get(id))
-          .map(|producer| producer.path.clone())
-          .collect::<Vec<PathBuf>>();
-        if !candidates.is_empty() {
-          self
-            .resolver
-            .request_writer(drv.name.path.clone(), candidates);
-        }
-      },
+      Lookup::Orphan(orphan) => self.place_orphan(orphan),
+    }
+  }
+
+  /// Places a build that started without a known parent under the producer
+  /// named after it.
+  fn place_orphan(&mut self, orphan: DerivationId) {
+    let Some(drv) = self.state.get_derivation_info(orphan) else {
+      return;
+    };
+    let (path, name) = (drv.name.path.clone(), drv.name.name.clone());
+    let named = self.producers.by_name.get(&name);
+    let known = named.is_some();
+    let candidates = named
+      .into_iter()
+      .flatten()
+      .copied()
+      .filter(|id| self.producers.entries.contains_key(id))
+      .filter(|id| {
+        self.state.get_derivation_info(*id).is_some_and(|info| {
+          matches!(
+            info.build_status,
+            BuildStatus::Unknown
+              | BuildStatus::Available
+              | BuildStatus::Built { .. }
+          )
+        })
+      })
+      .collect::<Vec<DerivationId>>();
+
+    let dynamic = |id: &DerivationId| {
+      self
+        .state
+        .get_derivation_info(*id)
+        .is_some_and(|info| info.dynamic)
+    };
+    // Nix spins on the build trace of an unbuilt producer with dynamic
+    // inputs, so the only producer of that name is taken as the writer.
+    if let [producer] = candidates[..]
+      && dynamic(&producer)
+    {
+      self.link_written(producer, path);
+      return;
+    }
+
+    let asked = candidates
+      .iter()
+      .filter(|id| !dynamic(id))
+      .filter_map(|id| self.producers.entries.get(id))
+      .map(|producer| producer.path.clone())
+      .collect::<Vec<PathBuf>>();
+    let waiting = self.producers.unplaced.entry(name).or_default();
+    if !waiting.contains(&orphan) {
+      waiting.push(orphan);
+    }
+
+    // Nix plans without naming a producer it finds realised in another
+    // store, so the derivations that take this one lead back up.
+    if !known {
+      self.resolver.request_referrers(path);
+    } else if !asked.is_empty() {
+      self.resolver.request_writer(path, asked);
     }
   }
 
@@ -1832,11 +1893,22 @@ impl DerivationTree<'_> {
       }
       return None;
     };
-    let derivation = drv.to_str().and_then(Derivation::parse)?;
-    let producer = self.producers.entries.remove(&id)?;
-    if let Some(info) = self.state.get_derivation_info(id) {
+    if self.producers.entries.contains_key(&id)
+      && let Some(info) = self.state.get_derivation_info(id)
+    {
       self.resolver.remember_produced(&info.name.path, &drv);
     }
+    self.link_written(id, drv)
+  }
+
+  /// Links the derivation at `drv` as the one producer `id` wrote.
+  fn link_written(
+    &mut self,
+    id: DerivationId,
+    drv: PathBuf,
+  ) -> Option<DerivationId> {
+    let derivation = drv.to_str().and_then(Derivation::parse)?;
+    let producer = self.producers.entries.remove(&id)?;
     self.state.mark_available(id);
     let produced_id = self.state.get_or_create_derivation_id(derivation);
     for &consumer in &producer.consumers {

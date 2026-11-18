@@ -1,0 +1,12 @@
+0 @nix {"action":"msg","level":3,"msg":"these 3 derivations will be built:"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/1186cf839g536b67459011084579cd09-world-1.0.drv"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv"}
+100 @nix {"action":"start","id":10,"level":3,"parent":0,"text":"building '/nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv'","type":105,"fields":["/nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv","",1,1]}
+100 @nix {"action":"start","id":11,"level":3,"parent":0,"text":"building '/nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv'","type":105,"fields":["/nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv","",1,1]}
+300 @nix {"action":"stop","id":10}
+400 @nix {"action":"start","id":12,"level":3,"parent":0,"text":"building '/nix/store/32bg0f2c187ff45357c9c684abada185-x.o.drv'","type":105,"fields":["/nix/store/32bg0f2c187ff45357c9c684abada185-x.o.drv","",1,1]}
+450 @nix {"action":"start","id":13,"level":3,"parent":0,"text":"building '/nix/store/c0d5fb5251839a74b2d3g3g281g50gc6-x.o.drv'","type":105,"fields":["/nix/store/c0d5fb5251839a74b2d3g3g281g50gc6-x.o.drv","",1,1]}
+1600 = one-producer
+1700 @nix {"action":"stop","id":11}
+3200 = both

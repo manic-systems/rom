@@ -1,0 +1,25 @@
+=== before-package @ 1600ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-wrapped-1.0\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ app\e[0m                     \e[0;90m────\e[0;33m╺━━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m├─ \e[0;33m⏵ early.o\e[0m                    \e[0;90m─\e[0;33m╺━━━╸\e[0;90m──────────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting   \e[0mTotal
+\e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 2       \e[0;32m✔ 1         \e[0;34m⏸ 1       \e[0m∑ 4
+\e[0;90m┗━ \e[0mElapsed ⏱ 1s
+=== nested @ 3200ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-wrapped-1.0\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ app\e[0m
+\e[0;90m│     ├─ \e[0;33m⏵ early.o\e[0m              \e[0;90m──────────────\e[0;33m╺━━━╸\e[0;90m─────────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m│     ├─ \e[0;32m✔ late.o\e[0;90m  (scan)\e[0m
+\e[0;90m│     ╰─ \e[0;33m⏵ main.o\e[0m               \e[0;90m─\e[0;33m╺━━━╸\e[0;90m──────────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting   \e[0mTotal
+\e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 2       \e[0;32m✔ 4         \e[0;34m⏸ 1       \e[0m∑ 7
+\e[0;90m┗━ \e[0mElapsed ⏱ 3s
+=== finished @ 3500ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-wrapped-1.0\e[0m
+\e[0;90m│  ╰─ \e[0;34m⏸ app\e[0m
+\e[0;90m│     ╰─ \e[0;32m✔ late.o\e[0;90m  (scan)\e[0m
+\e[0;90m┕━ \e[0;34mInput ended with 1 planned build after 3s\e[0m
+=== log ===
+these 2 derivations will be built:\e[0m
+  /nix/store/9df8167g72g2a93fb671992gaf795a51-app-wrapped-1.0.drv\e[0m
+  /nix/store/1g4b334797d37645001c3df2fac60718-app.drv.drv\e[0m
