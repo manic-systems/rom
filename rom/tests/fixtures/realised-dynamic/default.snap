@@ -1,0 +1,24 @@
+=== checking @ 1500ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-1.0\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ lib-1.0\e[0m                 \e[0;33m╺━━━╸\e[0;90m───────────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m│  ╰─ \e[0;34m⏸ tool-1.0\e[0m
+\e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting            \e[0mTotal
+\e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 1       \e[0;32m✔ 0         \e[0;34m⏸ 1 + 1 checking   \e[0m∑ 3
+\e[0;90m┗━ \e[0mElapsed ⏱ 1s
+=== checked @ 6000ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-1.0\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ lib-1.0\e[0m                 \e[0;90m──────────\e[0;33m╺━━━╸\e[0;90m─────────────\e[0;37m  ⏱ 5s\e[0m
+\e[0;90m├─ … 1 more\e[0m
+\e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting   \e[0mTotal
+\e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 1       \e[0;32m✔ 1         \e[0;34m⏸ 1       \e[0m∑ 3
+\e[0;90m┗━ \e[0mElapsed ⏱ 6s
+=== finished @ 7000ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-1.0\e[0m
+\e[0;90m│  ├─ \e[0;32m✔ lib-1.0\e[0;90m  6s\e[0m
+\e[0;90m│  ╰─ \e[0;32m✔ tool-1.0\e[0m
+\e[0;90m┕━ \e[0;34mInput ended with 1 planned build after 7s\e[0m
+=== log ===
+these 3 derivations will be built:\e[0m
+  /nix/store/d191f2g71b34854724a8fa55c472cdbd-app-1.0.drv\e[0m
+  /nix/store/005g4d0ad142d54c8b80d4f12b838f96-tool-1.0.drv\e[0m
+  /nix/store/3c268gf91a75a83ga0cb2gbag613g761-lib-1.0.drv\e[0m

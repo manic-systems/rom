@@ -1,0 +1,37 @@
+{
+  "derivations": {
+    "/nix/store/d191f2g71b34854724a8fa55c472cdbd-app-1.0.drv": {
+      "inputs": [
+        "/nix/store/005g4d0ad142d54c8b80d4f12b838f96-tool-1.0.drv",
+        "/nix/store/3c268gf91a75a83ga0cb2gbag613g761-lib-1.0.drv"
+      ],
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/005g4d0ad142d54c8b80d4f12b838f96-tool-1.0.drv": {
+      "dynamic": [
+        "/nix/store/f3b9fa054154bd781bcg82111ff3c7d0-gen.drv.drv"
+      ],
+      "outputs": {
+        "out": ""
+      },
+      "inputs": [
+        "/nix/store/f3b9fa054154bd781bcg82111ff3c7d0-gen.drv.drv"
+      ]
+    },
+    "/nix/store/f3b9fa054154bd781bcg82111ff3c7d0-gen.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/3c268gf91a75a83ga0cb2gbag613g761-lib-1.0.drv": {
+      "outputs": {
+        "out": ""
+      }
+    }
+  },
+  "realised": [
+    "/nix/store/005g4d0ad142d54c8b80d4f12b838f96-tool-1.0.drv"
+  ]
+}

@@ -4,7 +4,6 @@ use std::{
   collections::{BTreeSet, VecDeque, hash_map::Entry},
   fs::{self, File, OpenOptions},
   io::{self, BufRead, BufWriter, Read, Write},
-  iter,
   path::{Path, PathBuf},
   process::{self, Child, Command, Stdio},
   sync::{
@@ -16,7 +15,7 @@ use std::{
     mpsc::{self, Receiver, Sender},
   },
   thread,
-  time::Duration,
+  time::{Duration, Instant},
 };
 
 use cognos::{DecodedAction, Id, UnsupportedRecord};
@@ -394,17 +393,32 @@ impl TraceWorker {
     let spawned = thread::Builder::new()
       .name("rom-build-trace".to_owned())
       .spawn(move || {
-        while let Ok(first) = pending.recv() {
-          let mut drvs = Vec::new();
-          let mut batch = Vec::new();
-          for request in iter::once(first).chain(pending.try_iter()) {
-            let TraceRequest::Realised(paths) = request;
-            drvs.extend(paths);
-          }
-          check_realised(drvs, store.as_deref(), &mut batch);
-          for answer in batch {
-            if traced.send(answer).is_err() {
-              return;
+        let mut stalls = 0_u8;
+        while let Ok(TraceRequest::Realised(drvs)) = pending.recv() {
+          let mut batches = vec![drvs];
+          while let Some(mut batch) = batches.pop() {
+            // A check that stalls gets no answer, since Nix gave none.
+            if stalls >= MAX_STALLS {
+              break;
+            }
+            let asked = Instant::now();
+            let realised = build_trace(&batch, store.as_deref()).is_ok();
+            if asked.elapsed() >= LOOKUP_TIMEOUT {
+              stalls += 1;
+              continue;
+            }
+
+            if !realised && batch.len() > 1 {
+              let rest = batch.split_off(batch.len() / 2);
+              batches.extend([rest, batch]);
+              continue;
+            }
+
+            for drv in batch {
+              let answer = Answer::Realised(RealisedDrv { drv, realised });
+              if traced.send(answer).is_err() {
+                return;
+              }
             }
           }
         }
@@ -585,31 +599,6 @@ fn report_unavailable(reason: &str) {
   }
 }
 
-/// Answers whether each derivation is realised, halving any batch Nix
-/// rejects, since one unbuilt derivation fails the whole call.
-fn check_realised(
-  drvs: Vec<PathBuf>,
-  store: Option<&str>,
-  answers: &mut Vec<Answer>,
-) {
-  if drvs.is_empty() {
-    return;
-  }
-  let realised = build_trace(&drvs, store).is_ok();
-  if realised || drvs.len() == 1 {
-    answers.extend(
-      drvs
-        .into_iter()
-        .map(|drv| Answer::Realised(RealisedDrv { drv, realised })),
-    );
-    return;
-  }
-  let mut first = drvs;
-  let second = first.split_off(first.len() / 2);
-  check_realised(first, store, answers);
-  check_realised(second, store, answers);
-}
-
 /// Waits for a queued fetch, or returns `None` once the worker is dropped.
 fn next_fetch(fetches: &(Mutex<FetchQueue>, Condvar)) -> Option<Fetch> {
   let (queue, ready) = fetches;
@@ -702,6 +691,9 @@ const PARALLEL_FETCHES: usize = 4;
 const REALISED_DELAY: f64 = 2.0;
 const BATCH_LOOKUPS: usize = 64;
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(60);
+/// Realisation checks that may run into the timeout before the rest go
+/// unasked, since each one holds a core until then.
+const MAX_STALLS: u8 = 2;
 
 /// Lookups still running, killed when their worker is dropped.
 static LIVE_LOOKUPS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
@@ -1307,20 +1299,20 @@ impl Engine {
       return;
     };
     let (state, checking) = (&self.state, &mut self.checking);
-    let mut drvs = Vec::new();
+    let (mut plain, mut alone) = (Vec::new(), Vec::new());
     self.realising.retain(|&(id, at)| {
       if at > now {
         return true;
       }
       match state.get_derivation_info(id) {
-        // Nix spins on a realisation check of one with dynamic inputs.
+        // Nix spins on a realisation check of one with dynamic inputs that
+        // it never planned, and a batch would hide which one spun.
         Some(info)
-          if !info.dynamic
-            && matches!(
-              info.build_status,
-              BuildStatus::Unknown | BuildStatus::Planned
-            ) =>
+          if matches!(info.build_status, BuildStatus::Planned)
+            || !info.dynamic
+              && matches!(info.build_status, BuildStatus::Unknown) =>
         {
+          let drvs = if info.dynamic { &mut alone } else { &mut plain };
           drvs.push(info.name.path.clone());
         },
         Some(_) | None => {
@@ -1329,8 +1321,12 @@ impl Engine {
       }
       false
     });
-    if !drvs.is_empty() {
-      resolver.request_realised(drvs);
+
+    for batch in plain.chunks(BATCH_LOOKUPS) {
+      resolver.request_realised(batch.to_vec());
+    }
+    for drv in alone {
+      resolver.request_realised(vec![drv]);
     }
   }
 
