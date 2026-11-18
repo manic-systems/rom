@@ -1803,16 +1803,21 @@ impl DerivationTree<'_> {
       .and_then(Derivation::parse)
       .map(|derivation| self.state.get_or_create_derivation_id(derivation))?;
     let Some(drv) = answer.drv else {
-      if let Some(producer) = self.producers.entries.get_mut(&id) {
-        producer.requested = false;
-        if let Some(delay) =
-          RETRY_DELAYS.get(usize::from(producer.lookups).wrapping_sub(1))
-        {
-          let at = now + delay;
-          producer.retry_at = Some(at);
-          *self.next_retry =
-            Some(self.next_retry.map_or(at, |next| next.min(at)));
-        }
+      let producer = self.producers.entries.get_mut(&id)?;
+      producer.requested = false;
+
+      if let Some(delay) =
+        RETRY_DELAYS.get(usize::from(producer.lookups).wrapping_sub(1))
+      {
+        let at = now + delay;
+        producer.retry_at = Some(at);
+        *self.next_retry =
+          Some(self.next_retry.map_or(at, |next| next.min(at)));
+      }
+      // One an earlier run left unbuilt waits on the producers it reads, and
+      // the realised ones among those wrote what Nix builds now.
+      if producer.lookups == 0 {
+        self.look_up_inputs(id);
       }
       return None;
     };
