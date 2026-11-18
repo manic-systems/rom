@@ -1,0 +1,45 @@
+{
+  "derivations": {
+    "/nix/store/c53f579g606f5g1f7290a4c631b251d4-ty-wrapped-0.0.5.drv": {
+      "dynamic": [
+        "/nix/store/6f2g12a119f93b7c1fa70b3598182019-ty-0.0.5.drv.drv"
+      ],
+      "inputs": [
+        "/nix/store/6f2g12a119f93b7c1fa70b3598182019-ty-0.0.5.drv.drv"
+      ]
+    },
+    "/nix/store/6f2g12a119f93b7c1fa70b3598182019-ty-0.0.5.drv.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/65a17c25754b81986d5436971a1gf24b-ty-0.0.5.drv": {
+      "inputs": [
+        "/nix/store/g35cbba524fgg61b108b338f932g81g8-ty-bin.drv",
+        "/nix/store/35d0f2c61c14599fc94c52f0c42f2258-ty-0.0.5-test.drv",
+        "/nix/store/d4456aa7354ga29f16129b1971a785d1-salsa-macros.drv"
+      ],
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/g35cbba524fgg61b108b338f932g81g8-ty-bin.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/35d0f2c61c14599fc94c52f0c42f2258-ty-0.0.5-test.drv": {
+      "outputs": {
+        "out": ""
+      }
+    },
+    "/nix/store/d4456aa7354ga29f16129b1971a785d1-salsa-macros.drv": {
+      "outputs": {
+        "out": ""
+      }
+    }
+  },
+  "produced": {
+    "/nix/store/6f2g12a119f93b7c1fa70b3598182019-ty-0.0.5.drv.drv": "/nix/store/65a17c25754b81986d5436971a1gf24b-ty-0.0.5.drv"
+  }
+}

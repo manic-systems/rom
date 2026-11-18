@@ -1531,10 +1531,18 @@ impl Renderer<'_> {
     let Membership::Unit(package) = info.membership else {
       return stem;
     };
-    self.snapshot.derivation(package).map_or(stem, |package| {
-      stem
-        .strip_prefix(package.name.name.as_str())
-        .and_then(|name| name.strip_prefix('-'))
+    self.snapshot.derivation(package).map_or(stem, |host| {
+      let full = host.name.name.as_str();
+      let versioned = full
+        .match_indices('-')
+        .find(|&(dash, _)| {
+          full[dash + 1..].starts_with(|next: char| next.is_ascii_digit())
+        })
+        .map_or(full, |(dash, _)| &full[..dash]);
+
+      [full, versioned]
+        .into_iter()
+        .find_map(|prefix| stem.strip_prefix(prefix)?.strip_prefix('-'))
         .unwrap_or(stem)
     })
   }
