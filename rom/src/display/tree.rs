@@ -477,7 +477,7 @@ impl Renderer<'_> {
       };
       let hosts = match info.membership {
         Membership::Unit(package) => {
-          vec![unit_parents.get(id).unwrap_or(package)]
+          vec![self.unit_host(id, info, package, &unit_parents)]
         },
         Membership::Outside | Membership::Package => {
           info
@@ -696,7 +696,7 @@ impl Renderer<'_> {
       return Vec::new();
     };
     if let Membership::Unit(package) = info.membership {
-      return vec![unit_parents.get(id).unwrap_or(package)];
+      return vec![self.unit_host(id, info, package, unit_parents)];
     }
     let mut parents = Vec::new();
     for &parent in &info.derivation_parents {
@@ -710,6 +710,31 @@ impl Renderer<'_> {
       }
     }
     parents
+  }
+
+  /// A waiting unit hangs from its package, so a chain of consumers takes one
+  /// level instead of one each.
+  fn unit_host(
+    &self,
+    id: DerivationId,
+    info: &DerivationInfo,
+    package: DerivationId,
+    unit_parents: &UnitParents<'_, '_>,
+  ) -> DerivationId {
+    let waits = match info.build_status {
+      BuildStatus::Unknown | BuildStatus::Planned | BuildStatus::Available => {
+        true
+      },
+      BuildStatus::Built { .. } => !self.hands_off(info),
+      BuildStatus::Building(_)
+      | BuildStatus::Failed { .. }
+      | BuildStatus::DependencyFailed => false,
+    };
+    if waits {
+      return package;
+    }
+
+    unit_parents.get(id).unwrap_or(package)
   }
 
   fn unit_parents(&self) -> UnitParents<'_, '_> {
