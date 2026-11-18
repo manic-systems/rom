@@ -853,6 +853,7 @@ impl State {
       return;
     };
 
+    let mut written = Vec::<(DerivationId, DerivationId)>::new();
     let mut pending = vec![id];
     while let Some(current) = pending.pop() {
       let adopted =
@@ -874,7 +875,15 @@ impl State {
       for &input in &adopted {
         self.derivation_infos[&input].membership = Membership::Unit(package);
       }
+      written.extend(adopted.iter().filter_map(|input| {
+        Some((*input, self.derivation_infos[input].writes?))
+      }));
       pending.extend(adopted);
+    }
+
+    // A build linked to its producer by name joined before the producer did.
+    for (producer, unit) in written {
+      self.join_package(producer, unit);
     }
   }
 

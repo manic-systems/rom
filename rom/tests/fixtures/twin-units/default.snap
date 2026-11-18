@@ -1,0 +1,30 @@
+=== one-producer @ 1600ms ===
+\e[0;90m╭─ \e[0;34m⏸ world-1.0\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ bar-1.0\e[0m                 \e[0;90m────\e[0;33m╺━━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ foo-1.0\e[0m
+\e[0;90m│     ╰─ \e[0;33m⏵ x.o\e[0m                  \e[0;90m─\e[0;33m╺━━━╸\e[0;90m──────────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m├─ \e[0;33m⏵ x.o\e[0m                        \e[0;90m─\e[0;33m╺━━━╸\e[0;90m──────────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting   \e[0mTotal
+\e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 3       \e[0;32m✔ 1         \e[0;34m⏸ 1       \e[0m∑ 5
+\e[0;90m┗━ \e[0mElapsed ⏱ 1s
+=== both @ 3200ms ===
+\e[0;90m╭─ \e[0;34m⏸ world-1.0\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ foo-1.0\e[0m
+\e[0;90m│  │  ╰─ \e[0;33m⏵ x.o\e[0m                  \e[0;90m──────────────\e[0;33m╺━━━╸\e[0;90m─────────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ bar-1.0\e[0m
+\e[0;90m│     ╰─ \e[0;33m⏵ x.o\e[0m                  \e[0;90m──────────────\e[0;33m╺━━━╸\e[0;90m─────────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting   \e[0mTotal
+\e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 2       \e[0;32m✔ 2         \e[0;34m⏸ 1       \e[0m∑ 5
+\e[0;90m┗━ \e[0mElapsed ⏱ 3s
+=== finished @ 3200ms ===
+\e[0;90m╭─ \e[0;34m⏸ world-1.0\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ foo-1.0\e[0m
+\e[0;90m│  │  ╰─ \e[0;33m⏵ x.o\e[0m                  \e[0;90m──────────────\e[0;33m╺━━━╸\e[0;90m─────────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ bar-1.0\e[0m
+\e[0;90m│     ╰─ \e[0;33m⏵ x.o\e[0m                  \e[0;90m──────────────\e[0;33m╺━━━╸\e[0;90m─────────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m┕━ \e[0;33mInput ended with 2 unfinished activities after 3s\e[0m
+=== log ===
+these 3 derivations will be built:\e[0m
+  /nix/store/1186cf839g536b67459011084579cd09-world-1.0.drv\e[0m
+  /nix/store/ga188fd57131439d7b6f13653d6d607g-foo-1.0.drv.drv\e[0m
+  /nix/store/4cc4agd097g2b6bf370081a3g9cd460b-bar-1.0.drv.drv\e[0m
