@@ -256,6 +256,10 @@ impl<'a> RenderSnapshot<'a> {
         BuildStatus::Unknown => {},
         BuildStatus::Planned if unconfirmed.contains(&id) => {},
         BuildStatus::Planned => builds.planned.push(id),
+        // An earlier run built these, and Nix never planned them.
+        BuildStatus::Available
+          if info.writes.is_some()
+            || matches!(info.membership, Membership::Unit(_)) => {},
         BuildStatus::Available => available += 1,
         BuildStatus::Building(build) => builds.running.push((id, build)),
         BuildStatus::Built { info, .. } => builds.completed.push((id, info)),
