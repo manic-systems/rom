@@ -29,7 +29,14 @@ use crate::{
   display::{format_log, write_final},
   error::{Result, RomError},
   event::Event,
-  state::{BuildStatus, Derivation, DerivationId, State, current_time},
+  state::{
+    BuildStatus,
+    Derivation,
+    DerivationId,
+    Membership,
+    State,
+    current_time,
+  },
   types::{Config, EngineConfig, InputMode, LogLine, RenderConfig},
   update::{self, LogEffect},
   usage::CpuUsage,
@@ -1383,7 +1390,15 @@ impl Engine {
     &self,
     history: &BuildReportCache,
   ) -> std::io::Result<()> {
-    history.save(self.state.build_history())
+    let units = self
+      .state
+      .derivations()
+      .values()
+      .filter(|info| matches!(info.membership, Membership::Unit(_)))
+      .map(|info| info.name.name.as_str())
+      .collect::<HashSet<&str>>();
+
+    history.save(self.state.build_history(), &units)
   }
 
   /// Processes one complete input record received at `now`.

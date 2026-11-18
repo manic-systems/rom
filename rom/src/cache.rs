@@ -3,10 +3,11 @@
 use std::{
   collections::{BTreeMap, HashSet},
   fs::{self, File, OpenOptions},
+  hash::BuildHasher,
   io::{self, BufReader, BufWriter},
   path::PathBuf,
   sync::atomic::{AtomicU64, Ordering},
-  time::SystemTime,
+  time::{Duration, SystemTime},
 };
 
 use csv::{Reader, Writer};
@@ -18,6 +19,10 @@ use crate::state::BuildReport;
 
 /// Maximum number of historical builds to keep per derivation.
 const HISTORY_LIMIT: usize = 10;
+/// Builds to keep per unit of a package, which has thousands of them.
+const UNIT_HISTORY_LIMIT: usize = 1;
+/// How long a derivation that no longer builds keeps its history.
+const HISTORY_AGE: Duration = Duration::from_hours(90 * 24);
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// Build report cache for CSV persistence.
@@ -106,14 +111,17 @@ impl BuildReportCache {
   /// Merges build reports into the CSV file.
   ///
   /// Atomically replaces the file under a lock and enforces the history limit.
+  /// Keeps one build for each of `units`, the names of builds inside a
+  /// package, and drops derivations that have not built in 90 days.
   ///
   /// # Errors
   ///
   /// Returns an error if the cache directory, lock file, or replacement file
   /// cannot be created, locked, written, or renamed.
-  pub fn save(
+  pub fn save<S: BuildHasher>(
     &self,
     reports: &BTreeMap<(String, String), Vec<BuildReport>>,
+    units: &HashSet<&str, S>,
   ) -> Result<(), std::io::Error> {
     // Ensure directory exists
     if let Some(parent) = self.cache_path.parent() {
@@ -128,6 +136,7 @@ impl BuildReportCache {
       .truncate(false)
       .open(&lock_path)?;
     lock_file.lock()?;
+    self.remove_stale();
 
     let mut merged = self.load();
     for ((hostname, derivation_name), entries) in reports {
@@ -137,14 +146,28 @@ impl BuildReportCache {
         .or_default()
         .extend(entries.iter().cloned());
     }
-    for entries in merged.values_mut() {
+
+    for ((_, name), entries) in &mut merged {
       let mut seen = HashSet::new();
       entries.retain(|report| {
         seen.insert((report.completed_at, report.duration_secs))
       });
       entries.sort_by_key(|entry| std::cmp::Reverse(entry.completed_at));
-      entries.truncate(HISTORY_LIMIT);
+
+      let limit = if units.contains(name.as_str()) {
+        UNIT_HISTORY_LIMIT
+      } else {
+        HISTORY_LIMIT
+      };
+      entries.truncate(limit);
     }
+
+    let oldest = SystemTime::now().checked_sub(HISTORY_AGE);
+    merged.retain(|_, entries| {
+      entries
+        .first()
+        .is_some_and(|newest| Some(newest.completed_at) >= oldest)
+    });
 
     // Write to a temp file in the same directory, then rename atomically.
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
@@ -188,6 +211,34 @@ impl BuildReportCache {
       let _ = fs::remove_file(&tmp_path);
     }
     result
+  }
+
+  /// Removes the replacement files of saves that died before their rename.
+  ///
+  /// The caller holds the lock, so no live save owns one.
+  fn remove_stale(&self) {
+    let (Some(parent), Some(name)) = (
+      self.cache_path.parent(),
+      self.cache_path.file_name().and_then(|name| name.to_str()),
+    ) else {
+      return;
+    };
+    let Ok(entries) = fs::read_dir(parent) else {
+      return;
+    };
+
+    for entry in entries.flatten() {
+      let path = entry.path();
+      let stale = path.extension().is_some_and(|extension| extension == "tmp")
+        && entry.file_name().to_str().is_some_and(|file| {
+          file
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with('.'))
+        });
+      if stale {
+        let _ = fs::remove_file(path);
+      }
+    }
   }
 
   /// Calculates the median build time from historical reports.
