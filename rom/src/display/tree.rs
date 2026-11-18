@@ -62,6 +62,8 @@ enum RowId {
 
 /// Seconds without progress before a transfer counts as stalled.
 const STALL_AFTER: f64 = 3.0;
+/// How long a finished producer keeps its row for the unit it wrote.
+const HANDOFF_SECONDS: f64 = 2.0;
 /// Widest a bar gets.
 const BAR_WIDTH: usize = 28;
 /// Narrowest bar worth drawing; narrower terminals drop the bar column.
@@ -274,16 +276,32 @@ impl Renderer<'_> {
     let mut relevance = vec![0_u8; slots];
     let mut pending = VecDeque::new();
 
+    let mut written = HashSet::new();
+    let mut awaited = HashSet::new();
+    for info in self.snapshot.derivations.values() {
+      if let Some(unit) = info.writes {
+        written.insert(unit);
+      } else if self.hands_off(info)
+        && let Some(name) = info.name.name.strip_suffix(".drv")
+      {
+        awaited.insert(name);
+      }
+    }
+
     for (&id, info) in self.snapshot.derivations {
       let priority = match info.build_status {
         BuildStatus::Failed { .. } => 4,
         // Like transfers, builds earn a row once they have a timer to show.
+        // A written unit continues the row its producer had.
         BuildStatus::Building(ref build)
-          if elapsed(build.start, self.now) < MIN_TIMER_SECONDS =>
+          if elapsed(build.start, self.now) < MIN_TIMER_SECONDS
+            && !written.contains(&id) =>
         {
           0
         },
         BuildStatus::Building(_) => 3,
+        BuildStatus::Built { .. } if self.hands_off(info) => 3,
+        BuildStatus::Built { .. } if info.writes.is_some() => 0,
         // Dependency failures are useful context, but must not displace
         // builds that are still running.
         BuildStatus::DependencyFailed | BuildStatus::Planned => 2,
@@ -297,6 +315,13 @@ impl Renderer<'_> {
       };
       let units = self.snapshot.packages.get(&id);
       relevance[id] = match info.membership {
+        Membership::Outside
+          if priority < 4
+            && info.derivation_parents.is_empty()
+            && awaited.contains(info.name.name.as_str()) =>
+        {
+          0
+        },
         Membership::Unit(_)
           if priority < 3
             && !matches!(info.build_status, BuildStatus::DependencyFailed) =>
@@ -375,12 +400,24 @@ impl Renderer<'_> {
     while pruned {
       pruned = false;
       for (&id, info) in self.snapshot.derivations {
-        let orphan = relevance[id] == 1
-          && matches!(info.build_status, BuildStatus::Available)
+        // A finished build that nothing shown waits on is no root.
+        let droppable = match info.build_status {
+          BuildStatus::Available => relevance[id] == 1,
+          BuildStatus::Built { .. } => {
+            relevance[id] == 2 && !info.derivation_parents.is_empty()
+          },
+          BuildStatus::Unknown
+          | BuildStatus::Planned
+          | BuildStatus::Building(_)
+          | BuildStatus::Failed { .. }
+          | BuildStatus::DependencyFailed => false,
+        };
+        let orphan = droppable
           && self
             .row_parents(id, &unit_parents)
             .into_iter()
             .all(|parent| relevance[parent] == 0);
+
         if orphan {
           relevance[id] = 0;
           pruned = true;
@@ -592,6 +629,27 @@ impl Renderer<'_> {
       plan.roots.push(RowId::TransferGroup);
     }
     plan
+  }
+
+  /// Returns whether a unit's producer just finished and the unit it wrote has
+  /// yet to start, so its row holds the unit's place.
+  fn hands_off(&self, info: &DerivationInfo) -> bool {
+    let BuildStatus::Built { end, .. } = info.build_status else {
+      return false;
+    };
+
+    matches!(info.membership, Membership::Unit(_))
+      && info.name.name.strip_suffix(".drv").is_some()
+      && elapsed(end, self.now) <= HANDOFF_SECONDS
+      && info
+        .writes
+        .and_then(|unit| self.snapshot.derivation(unit))
+        .is_none_or(|unit| {
+          matches!(
+            unit.build_status,
+            BuildStatus::Unknown | BuildStatus::Planned
+          )
+        })
   }
 
   /// Picks the unmatched downloads that get rows of their own: every stalled
