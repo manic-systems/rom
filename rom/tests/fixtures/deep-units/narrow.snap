@@ -1,16 +1,11 @@
 === deep @ 3000ms ===
 \e[0;90m╭─ \e[0;34m⏸ gh-wrapped-1.0\e[0m
 \e[0;90m│  ╰─ \e[0;33m⏵ gh\e[0m
-\e[0;90m│     ╰─ \e[0;34m⏸ github.com-cli-cli-v2-cmd-repo\e[0m
-\e[0;90m│        ╰─ \e[0;34m⏸ github.com-cli-cli-v2-cmd-factory\e[0m
-\e[0;90m│           ╰─ \e[0;34m⏸ github.com-cli-cli-v2-pkg-cmdutil\e[0m
-\e[0;90m│              ╰─ \e[0;34m⏸ github.com-cli-cli-v2-context\e[0;90m  (0/2)\e[0m
-\e[0;90m│                 ├─ \e[0;34m⏸ github.com-cli-cli-v2-api\e[0m
-\e[0;90m│                 │  ╰─ \e[0;34m⏸ github.com-cli-cli-v2-…rnal-ghrepo\e[0m
-\e[0;90m│                 │     ╰─ \e[0;34m⏸ github.com-cli-…pository\e[0;90m  (0/2)\e[0m
-\e[0;90m│                 │        ├─ \e[0;33m⏵ github.c…-ssh\e[0m \e[0;90m─\e[0;33m╺╸\e[0;90m─────\e[0;37m  ⏱ 2s\e[0m
-\e[0;90m│                 │        ╰─ \e[0;33m⏵ github.c…exec\e[0m \e[0;90m─\e[0;33m╺╸\e[0;90m─────\e[0;37m  ⏱ 2s\e[0m
-\e[0;90m│                 ╰─ \e[0;33m⏵ github.com-cli…streams\e[0m \e[0;90m─\e[0;33m╺╸\e[0;90m─────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m│     ├─ \e[0;34m⏸ github.com-cli-cli-v2-context\e[0;90m  (0/2)\e[0m
+\e[0;90m│     │  ╰─ \e[0;33m⏵ github.com-cli-cli-v…-iostreams\e[0m \e[0;90m─\e[0;33m╺╸\e[0;90m─────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m│     ╰─ \e[0;34m⏸ github.com-cli-go-gh-v2-pkg-repository\e[0;90m  (0/2)\e[0m
+\e[0;90m│        ├─ \e[0;33m⏵ github.com-cli-go-gh-v2-pkg-ssh\e[0m \e[0;90m─\e[0;33m╺╸\e[0;90m─────\e[0;37m  ⏱ 2s\e[0m
+\e[0;90m│        ╰─ \e[0;33m⏵ github.com-cli-safeexec\e[0m         \e[0;90m─\e[0;33m╺╸\e[0;90m─────\e[0;37m  ⏱ 2s\e[0m
 \e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting   \e[0mTotal
 \e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 3       \e[0;32m✔ 1         \e[0;34m⏸ 1       \e[0m∑ 5
 \e[0;90m┗━ \e[0mElapsed ⏱ 3s
