@@ -1,0 +1,8 @@
+0 @nix {"action":"msg","level":3,"msg":"these 3 derivations will be built:"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/d191f2g71b34854724a8fa55c472cdbd-app-1.0.drv"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/005g4d0ad142d54c8b80d4f12b838f96-tool-1.0.drv"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/3c268gf91a75a83ga0cb2gbag613g761-lib-1.0.drv"}
+400 @nix {"action":"start","id":10,"level":3,"parent":0,"text":"building '/nix/store/3c268gf91a75a83ga0cb2gbag613g761-lib-1.0.drv'","type":105,"fields":["/nix/store/3c268gf91a75a83ga0cb2gbag613g761-lib-1.0.drv","",1,1]}
+1500 = checking
+6000 = checked
+7000 @nix {"action":"stop","id":10}
