@@ -5,7 +5,10 @@
   reason = "integration tests are their own crate"
 )]
 
-use std::{collections::BTreeMap, time::SystemTime};
+use std::{
+  collections::{BTreeMap, HashSet},
+  time::SystemTime,
+};
 
 use rom::{
   cache::{BuildReportCache, format_utc_time, parse_utc_time},
@@ -54,9 +57,14 @@ fn saving_loaded_history_does_not_duplicate_it() {
   let directory = tempfile::tempdir().unwrap();
   let cache = BuildReportCache::new(directory.path().join("history.csv"));
   let mut history = BTreeMap::new();
-  history.insert(("localhost".to_owned(), "demo".to_owned()), vec![report(2)]);
-  cache.save(&history).unwrap();
+  history.insert(("localhost".to_owned(), "demo".to_owned()), vec![
+    BuildReport {
+      completed_at: SystemTime::now(),
+      ..report(2)
+    },
+  ]);
+  cache.save(&history, &HashSet::new()).unwrap();
   let loaded = cache.load();
-  cache.save(&loaded).unwrap();
+  cache.save(&loaded, &HashSet::new()).unwrap();
   assert_eq!(cache.load().values().next().unwrap().len(), 1);
 }
