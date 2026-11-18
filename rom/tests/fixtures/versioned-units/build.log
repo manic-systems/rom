@@ -1,0 +1,12 @@
+0 @nix {"action":"msg","level":3,"msg":"these 2 derivations will be built:"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/c53f579g606f5g1f7290a4c631b251d4-ty-wrapped-0.0.5.drv"}
+0 @nix {"action":"msg","level":3,"msg":"  /nix/store/6f2g12a119f93b7c1fa70b3598182019-ty-0.0.5.drv.drv"}
+100 @nix {"action":"start","id":10,"level":3,"parent":0,"text":"building '/nix/store/6f2g12a119f93b7c1fa70b3598182019-ty-0.0.5.drv.drv'","type":105,"fields":["/nix/store/6f2g12a119f93b7c1fa70b3598182019-ty-0.0.5.drv.drv","",1,1]}
+300 @nix {"action":"stop","id":10}
+400 @nix {"action":"start","id":11,"level":3,"parent":0,"text":"building '/nix/store/g35cbba524fgg61b108b338f932g81g8-ty-bin.drv'","type":105,"fields":["/nix/store/g35cbba524fgg61b108b338f932g81g8-ty-bin.drv","",1,1]}
+400 @nix {"action":"start","id":12,"level":3,"parent":0,"text":"building '/nix/store/35d0f2c61c14599fc94c52f0c42f2258-ty-0.0.5-test.drv'","type":105,"fields":["/nix/store/35d0f2c61c14599fc94c52f0c42f2258-ty-0.0.5-test.drv","",1,1]}
+400 @nix {"action":"start","id":13,"level":3,"parent":0,"text":"building '/nix/store/d4456aa7354ga29f16129b1971a785d1-salsa-macros.drv'","type":105,"fields":["/nix/store/d4456aa7354ga29f16129b1971a785d1-salsa-macros.drv","",1,1]}
+1500 = units
+2000 @nix {"action":"stop","id":11}
+2000 @nix {"action":"stop","id":12}
+2000 @nix {"action":"stop","id":13}
