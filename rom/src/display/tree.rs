@@ -112,6 +112,7 @@ struct Row {
 struct PlannedRow {
   priority:     u8,
   active:       bool,
+  building:     bool,
   active_below: usize,
   /// The producer folded into this row.
   producer:     Option<DerivationId>,
@@ -125,6 +126,7 @@ impl PlannedRow {
     Self {
       priority,
       active: priority >= 3,
+      building: false,
       active_below: 0,
       producer: None,
       children: Vec::new(),
@@ -343,6 +345,10 @@ impl Renderer<'_> {
         },
       };
     }
+    let building = relevance
+      .iter()
+      .map(|&priority| priority >= 3)
+      .collect::<Vec<bool>>();
     // Finished transfers count toward their group's bar, not rows.
     for item in &self.snapshot.placed_transfers {
       if let Some(id) = item.placement.derivation()
@@ -432,6 +438,7 @@ impl Renderer<'_> {
       }
       let mut row = PlannedRow::new(priority);
       row.active = active[id];
+      row.building = building[id];
       plan.rows.insert(RowId::Build(id), row);
     }
     for id in (0..slots).filter(|&id| active[id]) {
@@ -608,6 +615,7 @@ impl Renderer<'_> {
       parent.inline.extend(row.inline);
       parent.priority = parent.priority.max(row.priority);
       parent.active |= row.active;
+      parent.building |= row.building;
       parent.producer = Some(id);
       folded.insert(id);
     }
@@ -987,7 +995,7 @@ impl Renderer<'_> {
     while let Some((_, _, _, id)) = frontier.pop() {
       order.push(id);
       let row = plan.row(id);
-      candidates += usize::from(!focus_active || row.active);
+      candidates += usize::from(!focus_active || row.building);
       for &child in &row.children {
         if selection.parents.contains_key(&child) {
           continue;
@@ -1016,11 +1024,18 @@ impl Renderer<'_> {
     }
 
     let mut remaining = maximum;
+    let wanted = [true, false].into_iter().flat_map(|building| {
+      order.iter().filter(move |id| {
+        let row = plan.row(**id);
+        if focus_active {
+          row.active && row.building == building
+        } else {
+          building
+        }
+      })
+    });
     // A row without its parent draws at the top level.
-    for &id in order
-      .iter()
-      .filter(|id| !focus_active || plan.row(**id).active)
-    {
+    for &id in wanted {
       if selection.rows.contains(&id) {
         continue;
       }

@@ -1,0 +1,26 @@
+{
+  "derivations": {
+    "/nix/store/d191f2g71b34854724a8fa55c472cdbd-app-1.0.drv": {
+      "inputs": [
+        "/nix/store/72fd5dg32c01af4740b0fbc3cag95750-dep1-1.0.drv",
+        "/nix/store/b036cfc1f3c6ab13ddab24011g4cd304-dep2-1.0.drv",
+        "/nix/store/dcbc1c6a75ddg89g31b1a8f7c734b15a-dep3-1.0.drv",
+        "/nix/store/8970d01fdg2g2919dg211d95a188gf25-dep4-1.0.drv",
+        "/nix/store/001ba77daa49605f2c8c9g4b07d8fgg3-dep5-1.0.drv",
+        "/nix/store/2a64g17g25ab4f412c65c7769681089f-dep6-1.0.drv",
+        "/nix/store/dg30664gf1gc9f6a4cc06a5984g0c619-dep7-1.0.drv",
+        "/nix/store/512afg22gg638bfb3a4gf6953ba6a0b1-dep8-1.0.drv",
+        "/nix/store/gac065cfg0f4051c4c9f34g614d24d8a-dep9-1.0.drv"
+      ]
+    },
+    "/nix/store/72fd5dg32c01af4740b0fbc3cag95750-dep1-1.0.drv": {},
+    "/nix/store/b036cfc1f3c6ab13ddab24011g4cd304-dep2-1.0.drv": {},
+    "/nix/store/dcbc1c6a75ddg89g31b1a8f7c734b15a-dep3-1.0.drv": {},
+    "/nix/store/8970d01fdg2g2919dg211d95a188gf25-dep4-1.0.drv": {},
+    "/nix/store/001ba77daa49605f2c8c9g4b07d8fgg3-dep5-1.0.drv": {},
+    "/nix/store/2a64g17g25ab4f412c65c7769681089f-dep6-1.0.drv": {},
+    "/nix/store/dg30664gf1gc9f6a4cc06a5984g0c619-dep7-1.0.drv": {},
+    "/nix/store/512afg22gg638bfb3a4gf6953ba6a0b1-dep8-1.0.drv": {},
+    "/nix/store/gac065cfg0f4051c4c9f34g614d24d8a-dep9-1.0.drv": {}
+  }
+}
