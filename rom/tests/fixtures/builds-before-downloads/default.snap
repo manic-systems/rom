@@ -1,0 +1,28 @@
+=== busy @ 1500ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-1.0\e[0m
+\e[0;90m│  ├─ ⏸ dep1-1.0\e[0m                \e[0;90m──\e[0;36m╺━━╸\e[0;90m─────────────────\e[0;36m  ↓\e[0;90m  0 B  +1 unsized\e[0;35m  ca\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ dep7-1.0\e[0m                \e[0;33m╺━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ dep8-1.0\e[0m                \e[0;33m╺━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ dep9-1.0\e[0m                \e[0;33m╺━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m├─ … 5 active\e[0m
+\e[0;90m┢━ \e[0mStatus      \e[0;33mRunning   \e[0;32mCompleted   \e[0;34mWaiting   \e[0mTotal
+\e[0;90m┃  \e[0mBuilds      \e[0;33m⏵ 3       \e[0;32m✔ 0         \e[0;34m⏸ 1       \e[0m∑ 4
+\e[0;90m┃  \e[0mDownloads   \e[0;33m↓ 6       \e[0;32m↓ 0         \e[0;34m⏸ 0       \e[0m∑ 6
+\e[0;90m┗━ \e[0mElapsed ⏱ 1s
+=== finished @ 1500ms ===
+\e[0;90m╭─ \e[0;34m⏸ app-1.0\e[0m
+\e[0;90m│  ├─ ⏸ dep1-1.0\e[0m                \e[0;90m──\e[0;36m╺━━╸\e[0;90m─────────────────\e[0;36m  ↓\e[0;90m  0 B  +1 unsized\e[0;35m  ca\e[0m
+\e[0;90m│  ├─ ⏸ dep2-1.0\e[0m                \e[0;90m──\e[0;36m╺━━╸\e[0;90m─────────────────\e[0;36m  ↓\e[0;90m  0 B  +1 unsized\e[0;35m  ca\e[0m
+\e[0;90m│  ├─ ⏸ dep3-1.0\e[0m                \e[0;90m──\e[0;36m╺━━╸\e[0;90m─────────────────\e[0;36m  ↓\e[0;90m  0 B  +1 unsized\e[0;35m  ca\e[0m
+\e[0;90m│  ├─ ⏸ dep4-1.0\e[0m                \e[0;90m──\e[0;36m╺━━╸\e[0;90m─────────────────\e[0;36m  ↓\e[0;90m  0 B  +1 unsized\e[0;35m  ca\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ dep7-1.0\e[0m                \e[0;33m╺━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m│  ├─ \e[0;33m⏵ dep8-1.0\e[0m                \e[0;33m╺━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ dep9-1.0\e[0m                \e[0;33m╺━━╸\e[0;90m───────────────────\e[0;37m  ⏱ 1s\e[0m
+\e[0;90m├─ … 2 active\e[0m
+\e[0;90m┕━ \e[0;33mInput ended with 9 unfinished activities after 1s\e[0m
+=== log ===
+these 4 derivations will be built:\e[0m
+  /nix/store/d191f2g71b34854724a8fa55c472cdbd-app-1.0.drv\e[0m
+  /nix/store/dg30664gf1gc9f6a4cc06a5984g0c619-dep7-1.0.drv\e[0m
+  /nix/store/512afg22gg638bfb3a4gf6953ba6a0b1-dep8-1.0.drv\e[0m
+  /nix/store/gac065cfg0f4051c4c9f34g614d24d8a-dep9-1.0.drv\e[0m
