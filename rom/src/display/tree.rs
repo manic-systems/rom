@@ -1619,21 +1619,32 @@ impl Renderer<'_> {
     let Membership::Unit(package) = info.membership else {
       return None;
     };
-    let (mut done, mut total) = (0, 0);
+    // A producer stands for the unit it writes, so the total holds when the
+    // unit turns up.
+    let mut units = HashMap::<DerivationId, bool>::new();
     for &input in &info.input_derivations {
-      let Some(input) = self.snapshot.derivation(input) else {
+      let Some(producer) = self.snapshot.derivation(input) else {
         continue;
       };
-      if input.membership != Membership::Unit(package) || input.writes.is_some()
-      {
+      if producer.membership != Membership::Unit(package) {
         continue;
       }
-      total += 1;
-      done += usize::from(matches!(
-        input.build_status,
-        BuildStatus::Built { .. } | BuildStatus::Available
-      ));
+
+      let unit = producer
+        .writes
+        .and_then(|unit| Some((unit, self.snapshot.derivation(unit)?)));
+      let pending =
+        unit.is_none() && producer.name.name.strip_suffix(".drv").is_some();
+      let (subject, status) = unit
+        .map_or((input, &producer.build_status), |(unit, written)| {
+          (unit, &written.build_status)
+        });
+      let built = !pending
+        && matches!(status, BuildStatus::Built { .. } | BuildStatus::Available);
+      *units.entry(subject).or_default() |= built;
     }
+    let total = units.len();
+    let done = units.values().filter(|&&built| built).count();
     if total < 2
       || done == total && matches!(info.build_status, BuildStatus::Building(_))
     {

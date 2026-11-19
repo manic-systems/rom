@@ -210,18 +210,28 @@ impl<'a> RenderSnapshot<'a> {
     let mut dependency_failed = 0;
     let mut packages = HashMap::<DerivationId, UnitCounts>::new();
     let unconfirmed = unconfirmed(state.derivations());
+    let written = state
+      .derivations()
+      .values()
+      .filter_map(|info| info.writes)
+      .collect::<HashSet<DerivationId>>();
+
     for (&id, info) in state.derivations() {
-      // A producer counts through the unit it wrote, once that is known.
+      // A producer stands for the unit it writes, so the total holds when the
+      // unit turns up.
       if let Membership::Unit(package) = info.membership
-        && info.writes.is_none()
+        && !written.contains(&id)
       {
+        let unit = info.writes.and_then(|unit| state.derivations().get(&unit));
+        let pending =
+          unit.is_none() && info.name.name.strip_suffix(".drv").is_some();
+
         let counts = packages.entry(package).or_default();
         counts.total += 1;
-        let producer = info.writes.is_some();
-        let started = match &info.build_status {
+        let started = match &unit.unwrap_or(info).build_status {
           BuildStatus::Unknown | BuildStatus::Planned => None,
           BuildStatus::Available => {
-            counts.done += usize::from(!producer);
+            counts.done += usize::from(!pending);
             None
           },
           BuildStatus::Building(build) => {
@@ -232,7 +242,7 @@ impl<'a> RenderSnapshot<'a> {
             Some(build.start)
           },
           BuildStatus::Built { info: build, .. } => {
-            counts.done += usize::from(!producer);
+            counts.done += usize::from(!pending);
             Some(build.start)
           },
           BuildStatus::Failed { info: build, .. } => {
