@@ -1379,7 +1379,11 @@ impl Renderer<'_> {
 
     let (icon, color, bar, mut suffix) = match status {
       BuildStatus::Unknown | BuildStatus::Planned if unit_start.is_some() => {
-        (self.icons.running, theme.running, None, Vec::new())
+        let clock = unit_start
+          .and_then(|start| self.clock(start, None))
+          .into_iter()
+          .collect();
+        (self.icons.running, theme.running, None, clock)
       },
       BuildStatus::Unknown
         if units.is_some()
@@ -1437,6 +1441,15 @@ impl Renderer<'_> {
 
     if let Some(progress) = self.unit_progress(id) {
       suffix.insert(0, progress);
+    }
+
+    let settled = matches!(
+      info.build_status,
+      BuildStatus::Built { .. } | BuildStatus::Available
+    );
+    if let Some(counts) = units.filter(|counts| !settled && counts.total > 1) {
+      let label = format!("  ({}/{})", counts.done, counts.total);
+      suffix.insert(0, span(label, theme.muted));
     }
 
     if info.name.name.strip_suffix(".drv").is_some()

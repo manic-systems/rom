@@ -7,7 +7,7 @@
 \e[0;90m┗━ \e[0mElapsed ⏱ 1s
 === nested @ 3200ms ===
 \e[0;90m╭─ \e[0;34m⏸ app-wrapped-1.0\e[0m
-\e[0;90m│  ╰─ \e[0;33m⏵ app\e[0m
+\e[0;90m│  ╰─ \e[0;33m⏵ app\e[0;90m  (0/6)\e[0;37m  ⏱ 2s\e[0m
 \e[0;90m│     ├─ \e[0;33m⏵ early.o\e[0m              \e[0;90m──────────────\e[0;33m╺━━━╸\e[0;90m─────────\e[0;37m  ⏱ 2s\e[0m
 \e[0;90m│     ├─ \e[0;32m✔ late.o\e[0;90m  (scan)\e[0m
 \e[0;90m│     ╰─ \e[0;33m⏵ main.o\e[0m               \e[0;90m─\e[0;33m╺━━━╸\e[0;90m──────────────────────\e[0;37m  ⏱ 1s\e[0m
@@ -16,7 +16,7 @@
 \e[0;90m┗━ \e[0mElapsed ⏱ 3s
 === finished @ 3500ms ===
 \e[0;90m╭─ \e[0;34m⏸ app-wrapped-1.0\e[0m
-\e[0;90m│  ╰─ \e[0;34m⏸ app\e[0m
+\e[0;90m│  ╰─ \e[0;34m⏸ app\e[0;90m  (2/6)\e[0m
 \e[0;90m│     ╰─ \e[0;32m✔ late.o\e[0;90m  (scan)\e[0m
 \e[0;90m┕━ \e[0;34mInput ended with 1 planned build after 3s\e[0m
 === log ===
