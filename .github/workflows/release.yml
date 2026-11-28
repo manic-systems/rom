@@ -43,8 +43,7 @@ jobs:
     with:
       stage: publish
       version: ${{ needs.prepare-cognos.outputs.version }}
-      install-nix: false
-      publish-command: cargo publish --locked -p cognos
+      publish-command: nix develop --command cargo publish --locked -p cognos
 
   prepare-rom:
     name: Prepare rom
@@ -73,5 +72,4 @@ jobs:
     with:
       stage: publish
       version: ${{ needs.prepare-rom.outputs.version }}
-      install-nix: false
-      publish-command: cargo publish --locked -p rom
+      publish-command: nix develop --command cargo publish --locked -p rom
