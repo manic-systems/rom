@@ -239,10 +239,10 @@ _rum_. I like rum. However you may choose to name it "rusty output monitor" or
 
 ## Attributions
 
-[nixos-output-monitor]: https://github.com/maralorn/nix-output-monitor
+[nix-output-monitor]: https://github.com/maralorn/nix-output-monitor
 [nous]: https://git.atagen.co/atagen/nous
 
-rom initially started as a replacement for [nixos-output-monitor] (hereby
+rom initially started as a replacement for [nix-output-monitor] (hereby
 further referred to as _nom_), and while it has expanded from there, we thank
 maralorn and the other nom contributors dearly for their great work. Comparing
 ourselves to and trying to match nom's quality has been a major part of initial
