@@ -183,9 +183,20 @@ struct TraceWorker {
 /// Reads from the build store, each asked for once.
 #[derive(Default)]
 struct FetchQueue {
-  pending: VecDeque<Fetch>,
-  asked:   HashSet<Fetch>,
-  closed:  bool,
+  derivations: VecDeque<PathBuf>,
+  lookups:     VecDeque<FetchWork>,
+  asked:       HashSet<Fetch>,
+  closed:      bool,
+}
+
+/// What one fetch thread takes from the queue at a time.
+enum FetchWork {
+  Derivations(Vec<PathBuf>),
+  Referrers(PathBuf),
+  Writer {
+    drv:       PathBuf,
+    producers: Vec<PathBuf>,
+  },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -325,37 +336,43 @@ impl TraceWorker {
       let fetch_thread = thread::Builder::new()
         .name("rom-fetch".to_owned())
         .spawn(move || {
-          while let Some(fetch) = next_fetch(&queued) {
-            let answer = match fetch {
-              Fetch::Derivation(path) => {
-                let Some(parsed) = store
+          while let Some(work) = next_fetch(&queued) {
+            let sent = match work {
+              FetchWork::Derivations(paths) => {
+                let parsed = store
                   .as_deref()
-                  .and_then(|store| fetch_derivation(&path, store))
-                else {
-                  continue;
-                };
+                  .map(|store| fetch_derivations(&paths, store))
+                  .unwrap_or_default();
+                let read = parsed
+                  .iter()
+                  .map(|(path, _)| path.clone())
+                  .collect::<Vec<PathBuf>>();
                 if let Ok(mut fetched) = fetched.lock() {
-                  fetched.insert(path.clone(), parsed);
+                  fetched.extend(parsed);
                 }
-                Answer::Fetched(path)
+
+                read
+                  .into_iter()
+                  .try_for_each(|path| answered.send(Answer::Fetched(path)))
               },
-              Fetch::Referrers(drv) => {
+              FetchWork::Referrers(drv) => {
                 let referrers = referrers(&drv, store.as_deref());
-                Answer::Referrers { drv, referrers }
+                answered.send(Answer::Referrers { drv, referrers })
               },
-              Fetch::Writer { drv, producers } => {
-                let Some(producer) =
-                  find_writer(&drv, producers, store.as_deref())
-                else {
-                  continue;
-                };
-                Answer::Produced(ProducedDrv {
-                  producer,
-                  drv: Some(drv),
-                })
+              FetchWork::Writer { drv, producers } => {
+                find_writer(&drv, producers, store.as_deref()).map_or(
+                  Ok(()),
+                  |producer| {
+                    answered.send(Answer::Produced(ProducedDrv {
+                      producer,
+                      drv: Some(drv),
+                    }))
+                  },
+                )
               },
             };
-            if answered.send(answer).is_err() {
+
+            if sent.is_err() {
               return;
             }
           }
@@ -460,10 +477,22 @@ impl FilesystemResolver {
     let Ok(mut queue) = queue.lock() else {
       return;
     };
-    if queue.asked.insert(fetch.clone()) {
-      queue.pending.push_back(fetch);
-      ready.notify_one();
+    if !queue.asked.insert(fetch.clone()) {
+      return;
     }
+
+    match fetch {
+      Fetch::Derivation(path) => queue.derivations.push_back(path),
+      Fetch::Referrers(drv) => {
+        queue.lookups.push_back(FetchWork::Referrers(drv));
+      },
+      Fetch::Writer { drv, producers } => {
+        queue
+          .lookups
+          .push_back(FetchWork::Writer { drv, producers });
+      },
+    }
+    ready.notify_one();
   }
 
   fn request(&self, request: TraceRequest) {
@@ -599,17 +628,26 @@ fn report_unavailable(reason: &str) {
   }
 }
 
-/// Waits for a queued fetch, or returns `None` once the worker is dropped.
-fn next_fetch(fetches: &(Mutex<FetchQueue>, Condvar)) -> Option<Fetch> {
+/// Waits for queued fetches and takes the `.drv` reads as one batch, or
+/// returns `None` once the worker is dropped.
+fn next_fetch(fetches: &(Mutex<FetchQueue>, Condvar)) -> Option<FetchWork> {
   let (queue, ready) = fetches;
   let mut queue = queue.lock().ok()?;
   loop {
     if queue.closed {
       return None;
     }
-    if let Some(fetch) = queue.pending.pop_front() {
-      return Some(fetch);
+
+    if !queue.derivations.is_empty() {
+      let count = queue.derivations.len().min(BATCH_FETCHES);
+      return Some(FetchWork::Derivations(
+        queue.derivations.drain(..count).collect::<Vec<PathBuf>>(),
+      ));
     }
+    if let Some(work) = queue.lookups.pop_front() {
+      return Some(work);
+    }
+
     queue = ready.wait(queue).ok()?;
   }
 }
@@ -637,30 +675,110 @@ fn referrers(drv: &Path, store: Option<&str>) -> Vec<PathBuf> {
     .collect()
 }
 
-/// Reads a `.drv` file from `store`.
-fn fetch_derivation(
-  path: &Path,
+/// Reads `.drv` files from `store` over one connection.
+fn fetch_derivations(
+  paths: &[PathBuf],
   store: &str,
-) -> Option<cognos::ParsedDerivation> {
-  let output =
-    run_lookup(nix_command(Some(store)).args(["store", "cat"]).arg(path))
-      .inspect_err(|error| {
-        tracing::debug!("cannot fetch {}: {error}", path.display());
-      })
-      .ok()?;
-  if !output.status.success() {
-    tracing::debug!(
-      "cannot fetch {}: {}",
-      path.display(),
-      String::from_utf8_lossy(&output.stderr).trim()
-    );
+) -> Vec<(PathBuf, cognos::ParsedDerivation)> {
+  let exported = run_lookup(
+    nix_binary("nix-store")
+      .args(["--store", store, "--export"])
+      .args(paths),
+  );
+  let output = match exported {
+    Ok(output) => output,
+    Err(error) => {
+      tracing::debug!("cannot fetch {} derivations: {error}", paths.len());
+      return Vec::new();
+    },
+  };
+
+  let mut stream = output.stdout.as_slice();
+  let mut parsed = Vec::with_capacity(paths.len());
+  loop {
+    let exported = match export_number(&mut stream) {
+      Some(1) => exported_file(&mut stream),
+      Some(0) => break,
+      _ => None,
+    };
+    let Some((path, contents)) = exported else {
+      tracing::debug!("export of {} derivations broke off", paths.len());
+      break;
+    };
+
+    match cognos::parse_drv_content(contents) {
+      Ok(drv) => parsed.push((path, drv)),
+      Err(error) => tracing::debug!("cannot parse {}: {error}", path.display()),
+    }
+  }
+  if output.status.success() {
+    return parsed;
+  }
+
+  let stderr = String::from_utf8_lossy(&output.stderr);
+  tracing::debug!("cannot fetch derivations: {}", stderr.trim());
+  // An export stops at the first path the store cannot read, so the rest is
+  // asked again in halves. Any other failure would repeat for each half.
+  if !stderr.contains("' is not valid") {
+    return parsed;
+  }
+
+  let unread = paths
+    .iter()
+    .filter(|path| !parsed.iter().any(|(read, _)| read == *path))
+    .cloned()
+    .collect::<Vec<PathBuf>>();
+  if unread.len() > 1 {
+    let (left, right) = unread.split_at(unread.len() / 2);
+    parsed.extend(fetch_derivations(left, store));
+    parsed.extend(fetch_derivations(right, store));
+  }
+
+  parsed
+}
+
+const EXPORT_MAGIC: u64 = 0x4558_494E;
+
+/// Reads one path of a `nix-store --export` stream past its leading marker.
+/// The archive of a `.drv` file holds one regular file.
+fn exported_file<'bytes>(
+  stream: &mut &'bytes [u8],
+) -> Option<(PathBuf, &'bytes [u8])> {
+  for token in ["nix-archive-1", "(", "type", "regular", "contents"] {
+    if export_bytes(stream)? != token.as_bytes() {
+      return None;
+    }
+  }
+  let contents = export_bytes(stream)?;
+  if export_bytes(stream)? != b")" || export_number(stream)? != EXPORT_MAGIC {
     return None;
   }
-  cognos::parse_drv_content(&output.stdout)
-    .inspect_err(|error| {
-      tracing::debug!("cannot parse {}: {error}", path.display());
-    })
-    .ok()
+
+  let path = PathBuf::from(str::from_utf8(export_bytes(stream)?).ok()?);
+  for _ in 0..export_number(stream)? {
+    export_bytes(stream)?;
+  }
+  let _deriver = export_bytes(stream)?;
+  if export_number(stream)? == 1 {
+    export_bytes(stream)?;
+  }
+
+  Some((path, contents))
+}
+
+fn export_number(stream: &mut &[u8]) -> Option<u64> {
+  let (number, rest) = stream.split_first_chunk::<8>()?;
+  *stream = rest;
+  Some(u64::from_le_bytes(*number))
+}
+
+/// Reads a length-prefixed string, which the stream pads to 8 bytes.
+fn export_bytes<'bytes>(stream: &mut &'bytes [u8]) -> Option<&'bytes [u8]> {
+  let length = usize::try_from(export_number(stream)?).ok()?;
+  let (padded, rest) =
+    stream.split_at_checked(length.checked_next_multiple_of(8)?)?;
+  *stream = rest;
+  padded.get(..length)
 }
 
 /// Waits for queued producer lookups and takes a batch, attaching ones first,
@@ -688,6 +806,7 @@ fn next_batch(lookups: &(Mutex<LookupQueue>, Condvar)) -> Option<Vec<PathBuf>> {
 const PARALLEL_LOOKUPS: usize = 2;
 /// Each fetch is a round trip to the build store, mostly spent waiting.
 const PARALLEL_FETCHES: usize = 4;
+const BATCH_FETCHES: usize = 64;
 const REALISED_DELAY: f64 = 2.0;
 const BATCH_LOOKUPS: usize = 64;
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(60);
