@@ -88,6 +88,9 @@ pub trait DerivationResolver: Send + Sync {
   /// Like [`Self::request_produced`], it must return without waiting.
   fn request_referrers(&self, _drv: PathBuf) {}
 
+  /// Drops the queued parent lookups of derivations that found a parent.
+  fn placed(&self, _drvs: Vec<PathBuf>) {}
+
   /// Asks whether each content-addressed derivation's outputs are already
   /// realised, without building anything.
   ///
@@ -149,9 +152,9 @@ pub struct RealisedDrv {
 
 /// Resolver used by the CLI for local store derivations.
 ///
-/// Produced derivations have no deriver, and a content-addressed derivation
-/// Nix finds realised gets no build activity, so Nix's build trace is the
-/// only record of either. A worker thread reads it, batching lookups that
+/// A produced derivation often has no deriver, and a content-addressed
+/// derivation Nix finds realised gets no build activity, so Nix's build trace
+/// is the one record of both. A worker thread reads it, batching lookups that
 /// arrive together into as few `nix` calls as it can.
 ///
 /// A remote build writes dynamic derivations into the store it builds in,
@@ -184,19 +187,24 @@ struct TraceWorker {
 #[derive(Default)]
 struct FetchQueue {
   derivations: VecDeque<PathBuf>,
-  lookups:     VecDeque<FetchWork>,
+  written:     VecDeque<Written>,
+  referrers:   VecDeque<PathBuf>,
   asked:       HashSet<Fetch>,
+  placed:      HashSet<PathBuf>,
   closed:      bool,
 }
 
 /// What one fetch thread takes from the queue at a time.
 enum FetchWork {
   Derivations(Vec<PathBuf>),
+  Writers(Vec<Written>),
   Referrers(PathBuf),
-  Writer {
-    drv:       PathBuf,
-    producers: Vec<PathBuf>,
-  },
+}
+
+/// A derivation one of `producers` wrote.
+struct Written {
+  drv:       PathBuf,
+  producers: Vec<PathBuf>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -355,20 +363,14 @@ impl TraceWorker {
                   .into_iter()
                   .try_for_each(|path| answered.send(Answer::Fetched(path)))
               },
+              FetchWork::Writers(written) => {
+                find_writers(written, store.as_deref(), &queued)
+                  .into_iter()
+                  .try_for_each(|answer| answered.send(answer))
+              },
               FetchWork::Referrers(drv) => {
                 let referrers = referrers(&drv, store.as_deref());
                 answered.send(Answer::Referrers { drv, referrers })
-              },
-              FetchWork::Writer { drv, producers } => {
-                find_writer(&drv, producers, store.as_deref()).map_or(
-                  Ok(()),
-                  |producer| {
-                    answered.send(Answer::Produced(ProducedDrv {
-                      producer,
-                      drv: Some(drv),
-                    }))
-                  },
-                )
               },
             };
 
@@ -483,13 +485,9 @@ impl FilesystemResolver {
 
     match fetch {
       Fetch::Derivation(path) => queue.derivations.push_back(path),
-      Fetch::Referrers(drv) => {
-        queue.lookups.push_back(FetchWork::Referrers(drv));
-      },
+      Fetch::Referrers(drv) => queue.referrers.push_back(drv),
       Fetch::Writer { drv, producers } => {
-        queue
-          .lookups
-          .push_back(FetchWork::Writer { drv, producers });
+        queue.written.push_back(Written { drv, producers });
       },
     }
     ready.notify_one();
@@ -531,6 +529,13 @@ impl DerivationResolver for FilesystemResolver {
     self.fetch(Fetch::Referrers(drv));
   }
 
+  fn placed(&self, drvs: Vec<PathBuf>) {
+    let (queue, _) = &*self.worker().fetches;
+    if let Ok(mut queue) = queue.lock() {
+      queue.placed.extend(drvs);
+    }
+  }
+
   fn request_produced(
     &self,
     mut producers: Vec<PathBuf>,
@@ -556,7 +561,18 @@ impl DerivationResolver for FilesystemResolver {
     };
     match priority {
       LookupPriority::Attach => queue.attach.extend(producers),
-      LookupPriority::Built => queue.built.extend(producers),
+      LookupPriority::Built => {
+        // An evaluated producer plans a package, and what it wrote places
+        // more rows than what a producer written during the build did.
+        let (planned, written) = producers
+          .into_iter()
+          .partition::<Vec<PathBuf>, _>(|producer| producer.exists());
+        planned
+          .into_iter()
+          .rev()
+          .for_each(|producer| queue.built.push_front(producer));
+        queue.built.extend(written);
+      },
     }
     ready.notify_all();
   }
@@ -585,6 +601,88 @@ impl DerivationResolver for FilesystemResolver {
     };
     answers.try_iter().collect()
   }
+}
+
+/// Finds the producer of each derivation by the deriver its store records,
+/// and the derivations that take one without a producer.
+fn find_writers(
+  written: Vec<Written>,
+  store: Option<&str>,
+  fetches: &(Mutex<FetchQueue>, Condvar),
+) -> Vec<Answer> {
+  let mut command = nix_binary("nix-store");
+  if let Some(store) = store {
+    command.args(["--store", store]);
+  }
+  command
+    .args(["--query", "--deriver"])
+    .args(written.iter().map(|written| &written.drv));
+
+  let output = match run_lookup(&mut command) {
+    Ok(output) => output,
+    Err(error) => {
+      tracing::debug!("cannot query {} derivers: {error}", written.len());
+      return Vec::new();
+    },
+  };
+
+  let derivers = String::from_utf8_lossy(&output.stdout)
+    .lines()
+    .map(PathBuf::from)
+    .collect::<Vec<PathBuf>>();
+  let stderr = String::from_utf8_lossy(&output.stderr);
+  let mut answered = written;
+  let unasked = if stderr.contains("' is not valid") {
+    answered.split_off((derivers.len() + 1).min(answered.len()))
+  } else {
+    Vec::new()
+  };
+  answered.truncate(derivers.len());
+  if !output.status.success() {
+    tracing::debug!("cannot query derivers: {}", stderr.trim());
+  }
+
+  let mut unknown = Vec::new();
+  let mut answers = answered
+    .into_iter()
+    .zip(derivers)
+    .filter_map(|(Written { drv, producers }, deriver)| {
+      // A resolved copy of a producer keeps its name under another hash, and
+      // a build trace query costs a remote store seconds for each producer.
+      let producer = if deriver.is_absolute() {
+        producers
+          .iter()
+          .find(|producer| store_name(producer) == store_name(&deriver))
+          .cloned()
+          .or(Some(deriver))
+      } else if store.is_none() {
+        find_writer(&drv, producers, store)
+      } else {
+        None
+      };
+
+      let Some(producer) = producer else {
+        unknown.push(drv);
+        return None;
+      };
+
+      Some(Answer::Produced(ProducedDrv {
+        producer,
+        drv: Some(drv),
+      }))
+    })
+    .collect::<Vec<Answer>>();
+  if !unknown.is_empty()
+    && let Ok(mut queue) = fetches.0.lock()
+  {
+    queue.referrers.extend(unknown);
+    fetches.1.notify_all();
+  }
+  if !unasked.is_empty() {
+    answers.extend(find_writers(unasked, store, fetches));
+  }
+
+  answers
 }
 
 /// Nix lists a batch's realised paths out of request order and fails it if
@@ -628,8 +726,8 @@ fn report_unavailable(reason: &str) {
   }
 }
 
-/// Waits for queued fetches and takes the `.drv` reads as one batch, or
-/// returns `None` once the worker is dropped.
+/// Waits for queued fetches and takes one kind as a batch, or returns `None`
+/// once the worker is dropped.
 fn next_fetch(fetches: &(Mutex<FetchQueue>, Condvar)) -> Option<FetchWork> {
   let (queue, ready) = fetches;
   let mut queue = queue.lock().ok()?;
@@ -644,8 +742,24 @@ fn next_fetch(fetches: &(Mutex<FetchQueue>, Condvar)) -> Option<FetchWork> {
         queue.derivations.drain(..count).collect::<Vec<PathBuf>>(),
       ));
     }
-    if let Some(work) = queue.lookups.pop_front() {
-      return Some(work);
+    let FetchQueue {
+      written,
+      referrers,
+      placed,
+      ..
+    } = &mut *queue;
+    written.retain(|written| !placed.contains(&written.drv));
+    if !written.is_empty() {
+      let count = written.len().min(BATCH_FETCHES);
+      return Some(FetchWork::Writers(
+        written.drain(..count).collect::<Vec<Written>>(),
+      ));
+    }
+
+    while let Some(drv) = referrers.pop_front() {
+      if !placed.contains(&drv) {
+        return Some(FetchWork::Referrers(drv));
+      }
     }
 
     queue = ready.wait(queue).ok()?;
@@ -667,12 +781,22 @@ fn referrers(drv: &Path, store: Option<&str>) -> Vec<PathBuf> {
   else {
     return Vec::new();
   };
-  String::from_utf8_lossy(&output.stdout)
+
+  let mut taking = String::from_utf8_lossy(&output.stdout)
     .lines()
     .map(PathBuf::from)
     .filter(|path| path.extension().is_some_and(|extension| extension == "drv"))
-    .take(MAX_REFERRERS)
-    .collect()
+    .collect::<Vec<PathBuf>>();
+
+  // A written derivation leads to a shown row in fewer steps than a producer.
+  taking.sort_by_key(|path| {
+    Path::new(path.file_stem().unwrap_or_default())
+      .extension()
+      .is_some()
+  });
+  taking.truncate(MAX_REFERRERS);
+
+  taking
 }
 
 /// Reads `.drv` files from `store` over one connection.
@@ -1272,6 +1396,10 @@ impl Engine {
           let Some(id) = tree.state.derivation_id(&drv) else {
             continue;
           };
+          let written = tree
+            .state
+            .get_derivation_info(id)
+            .and_then(|info| info.writes);
           let mut linked = false;
           for referrer in referrers {
             let Some(derivation) =
@@ -1281,12 +1409,17 @@ impl Engine {
             };
             let consumer = tree.state.get_or_create_derivation_id(derivation);
             linked |= tree.state.link_dependency(consumer, id);
+            if let Some(written) = written {
+              linked |= tree.state.link_dependency(consumer, written);
+            }
             linked |= tree.resolve(referrer);
             // A consumer that is itself unplaced leads further up.
             if tree
               .state
               .get_derivation_info(consumer)
-              .is_some_and(|info| info.derivation_parents.is_empty())
+              .is_some_and(|info| {
+                info.derivation_parents.is_empty() && info.writes.is_none()
+              })
             {
               tree.request_produced(Lookup::Orphan(consumer));
             }
@@ -1297,6 +1430,16 @@ impl Engine {
           let fetched = tree.resolve(path.clone());
           if let Some(id) = tree.state.derivation_id(&path) {
             tree.look_up_inputs(id);
+
+            let inputs = tree
+              .state
+              .get_derivation_info(id)
+              .into_iter()
+              .flat_map(|info| &info.input_derivations)
+              .filter_map(|input| tree.state.get_derivation_info(*input))
+              .map(|input| input.name.path.clone())
+              .collect::<Vec<PathBuf>>();
+            tree.resolver.placed(inputs);
           }
           fetched
         },
@@ -1929,7 +2072,6 @@ impl DerivationTree<'_> {
     };
     let (path, name) = (drv.name.path.clone(), drv.name.name.clone());
     let named = self.producers.by_name.get(&name);
-    let known = named.is_some();
     let candidates = named
       .into_iter()
       .flatten()
@@ -1975,11 +2117,7 @@ impl DerivationTree<'_> {
 
     // Nix plans without naming a producer it finds realised in another
     // store, so the derivations that take this one lead back up.
-    if !known {
-      self.resolver.request_referrers(path);
-    } else if !asked.is_empty() {
-      self.resolver.request_writer(path, asked);
-    }
+    self.resolver.request_writer(path, asked);
   }
 
   /// Returns the derivation the producer wrote, once linked.
@@ -2016,6 +2154,8 @@ impl DerivationTree<'_> {
       && let Some(info) = self.state.get_derivation_info(id)
     {
       self.resolver.remember_produced(&info.name.path, &drv);
+    } else {
+      self.register(&answer.producer, Vec::new());
     }
     self.link_written(id, drv)
   }
@@ -2030,9 +2170,21 @@ impl DerivationTree<'_> {
     let producer = self.producers.entries.remove(&id)?;
     self.state.mark_available(id);
     let produced_id = self.state.get_or_create_derivation_id(derivation);
-    for &consumer in &producer.consumers {
+    let parents = self
+      .state
+      .get_derivation_info(id)
+      .map(|info| {
+        info
+          .derivation_parents
+          .iter()
+          .copied()
+          .collect::<Vec<DerivationId>>()
+      })
+      .unwrap_or_default();
+    for &consumer in producer.consumers.iter().chain(&parents) {
       self.state.link_dependency(consumer, produced_id);
     }
+    let unplaced = producer.consumers.is_empty() && parents.is_empty();
     // A text output is named after its derivation, so a produced
     // `x.drv.drv` is itself the producer of `x.drv`.
     let stem = drv.file_stem().map(Path::new);
@@ -2043,6 +2195,11 @@ impl DerivationTree<'_> {
     self.resolve(drv);
     self.state.join_package(id, produced_id);
     self.look_up_inputs(produced_id);
+    // What takes a producer nothing planned leads to takes what it wrote.
+    if unplaced {
+      self.resolver.request_referrers(producer.path);
+    }
+
     Some(produced_id)
   }
 
