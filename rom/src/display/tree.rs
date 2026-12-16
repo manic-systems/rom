@@ -303,7 +303,11 @@ impl Renderer<'_> {
         },
         BuildStatus::Building(_) => 3,
         BuildStatus::Built { .. } if self.hands_off(info) => 3,
-        BuildStatus::Built { .. } if info.writes.is_some() => 0,
+        BuildStatus::Built { .. } | BuildStatus::Available
+          if info.writes.is_some() =>
+        {
+          0
+        },
         // Dependency failures are useful context, but must not displace
         // builds that are still running.
         BuildStatus::DependencyFailed | BuildStatus::Planned => 2,
@@ -491,10 +495,8 @@ impl Renderer<'_> {
             .derivation_parents
             .iter()
             .filter_map(|&parent| {
-              match self.snapshot.derivation(parent)?.membership {
-                Membership::Unit(package) => Some(package),
-                Membership::Outside | Membership::Package => None,
-              }
+              let host = self.host(parent);
+              (host != parent).then_some(host)
             })
             .collect::<Vec<DerivationId>>()
         },
@@ -708,16 +710,35 @@ impl Renderer<'_> {
     }
     let mut parents = Vec::new();
     for &parent in &info.derivation_parents {
-      let host =
-        match self.snapshot.derivation(parent).map(|info| info.membership) {
-          Some(Membership::Unit(package)) => package,
-          Some(Membership::Outside | Membership::Package) | None => parent,
-        };
+      let host = self.host(parent);
       if host != id && !parents.contains(&host) {
         parents.push(host);
       }
     }
     parents
+  }
+
+  /// The row an input of `parent` hangs from, which for a unit is its package
+  /// and for a producer is what it wrote.
+  fn host(&self, parent: DerivationId) -> DerivationId {
+    let Some(info) = self.snapshot.derivation(parent) else {
+      return parent;
+    };
+    if let Membership::Unit(package) = info.membership {
+      return package;
+    }
+    let Some(written) = info.writes else {
+      return parent;
+    };
+
+    match self
+      .snapshot
+      .derivation(written)
+      .map(|info| info.membership)
+    {
+      Some(Membership::Unit(package)) => package,
+      Some(Membership::Outside | Membership::Package) | None => written,
+    }
   }
 
   /// A waiting unit hangs from its package, so a chain of consumers takes one
