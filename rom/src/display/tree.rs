@@ -1598,7 +1598,9 @@ impl Renderer<'_> {
       })
   }
 
-  /// Drops a unit's package name from its own, which the row above shows.
+  /// Drops a unit's package name from its own, which the row above shows. A
+  /// unit carrying the package's version is a cargo package, which loses the
+  /// name only with the version, so `drvq-agent-0.1.0` stays whole.
   fn row_name<'info>(&self, info: &'info DerivationInfo) -> &'info str {
     let name = &info.name.name;
     let stem = name.strip_suffix(".drv").unwrap_or(name);
@@ -1607,16 +1609,20 @@ impl Renderer<'_> {
     };
     self.snapshot.derivation(package).map_or(stem, |host| {
       let full = host.name.name.as_str();
-      let versioned = full
+      let (unversioned, version) = full
         .match_indices('-')
         .find(|&(dash, _)| {
           full[dash + 1..].starts_with(|next: char| next.is_ascii_digit())
         })
-        .map_or(full, |(dash, _)| &full[..dash]);
-
-      [full, versioned]
-        .into_iter()
-        .find_map(|prefix| stem.strip_prefix(prefix)?.strip_prefix('-'))
+        .map_or((full, ""), |(dash, _)| (&full[..dash], &full[dash..]));
+      let prefix = if !version.is_empty() && stem.contains(version) {
+        full
+      } else {
+        unversioned
+      };
+      stem
+        .strip_prefix(prefix)
+        .and_then(|rest| rest.strip_prefix('-'))
         .unwrap_or(stem)
     })
   }
